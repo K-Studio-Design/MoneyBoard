@@ -21,11 +21,17 @@ import requests
 from core import db, i18n
 
 API = "https://api.enablebanking.com"
-TIMEOUT = 40
+# (connessione, lettura) in secondi: alcune banche (es. Fineco) a volte impiegano più di un minuto a rispondere
+TIMEOUT = (15, 90)
 
 
 class EBError(Exception):
     pass
+
+
+class BankTimeout(EBError):
+    """La banca (attraverso Enable Banking) non ha risposto in tempo, o la connessione è caduta: di solito è un
+    rallentamento temporaneo del servizio della banca."""
 
 
 class RateLimited(EBError):
@@ -47,20 +53,62 @@ def is_configured() -> bool:
     return bool(db.get_setting("eb_app_id")) and key_path().exists()
 
 
+# Differenza tra l'ora di Enable Banking e quella del PC, in secondi (ora del server = ora del PC + scarto).
+# Il gettone di accesso (JWT) porta l'ora in cui è stato creato: se l'orologio del PC è avanti, il server lo
+# rifiuta con «JWT can not be issued in the future»; se è indietro di più di un'ora, lo considera scaduto.
+# Quando succede, l'app legge l'ora del server dalla risposta e corregge da sola.
+_clock_skew = 0.0
+_SKEW_ERRORS = ("issued in the future", "expired", "not yet valid", "iat", "exp")
+
+
+def _server_time(r) -> float | None:
+    from email.utils import parsedate_to_datetime
+    try:
+        return parsedate_to_datetime(r.headers.get("Date", "")).timestamp()
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
 def _token() -> str:
     import jwt  # PyJWT
 
     app_id = db.get_setting("eb_app_id")
     if not app_id or not key_path().exists():
         raise EBError(i18n.t("Configura prima Application ID e chiave privata."))
-    now = int(time.time())
+    # un minuto «nel passato»: basta a coprire i piccoli scarti tra gli orologi
+    now = int(time.time() + _clock_skew) - 60
     payload = {"iss": "enablebanking.com", "aud": "api.enablebanking.com", "iat": now, "exp": now + 3600}
     return jwt.encode(payload, key_path().read_bytes(), algorithm="RS256", headers={"kid": app_id, "typ": "JWT"})
 
 
+def _send(method: str, path: str, headers: dict, **kw):
+    """Richiesta a Enable Banking. Se la banca non risponde in tempo o la connessione cade, una lettura (GET) si
+    riprova una volta dopo qualche secondo; se non va nemmeno così, BankTimeout."""
+    tries = 2 if method.upper() == "GET" else 1
+    for i in range(tries):
+        try:
+            return requests.request(method, API + path, headers=headers, timeout=TIMEOUT, **kw)
+        except (requests.Timeout, requests.ConnectionError) as e:
+            if i + 1 < tries:
+                time.sleep(5)
+                continue
+            raise BankTimeout(str(e)) from e
+
+
 def _req(method: str, path: str, **kw) -> dict:
+    global _clock_skew
     headers = {"Authorization": f"Bearer {_token()}", "Content-Type": "application/json"}
-    r = requests.request(method, API + path, headers=headers, timeout=TIMEOUT, **kw)
+    r = _send(method, path, headers, **kw)
+    if r.status_code == 401 and "jwt" in r.text.lower() and any(k in r.text.lower() for k in _SKEW_ERRORS):
+        server = _server_time(r)
+        if server is not None and abs(server - (time.time() + _clock_skew)) > 30:
+            _clock_skew = server - time.time()       # orologio del PC sbagliato: si riprova con l'ora giusta
+            headers["Authorization"] = f"Bearer {_token()}"
+            r = _send(method, path, headers, **kw)
+        if r.status_code == 401 and "issued in the future" in r.text.lower():
+            raise EBError(i18n.t("Enable Banking rifiuta l'accesso perché l'orologio di questo computer è avanti "
+                                 "rispetto all'ora esatta. Sincronizza l'ora di Windows (Impostazioni → Ora e lingua "
+                                 "→ Data e ora → «Sincronizza ora») e riprova."))
     if r.status_code >= 400:
         try:
             detail = r.json()
@@ -456,7 +504,24 @@ def sync_error(acc, e: Exception) -> tuple[str, bool]:
         msg += " " + (i18n.t("Intanto vale il saldo del {d}.", d=when) if when
                       else i18n.t("Intanto restano i dati dell'ultima sincronizzazione."))
         return msg, True
+    if isinstance(e, (BankTimeout, requests.Timeout, requests.ConnectionError)):
+        d = str(acc.get("last_sync") or "")[:10]
+        try:
+            when = i18n.date_short(date.fromisoformat(d)) if d else ""
+        except ValueError:
+            when = ""
+        msg = i18n.t("{name}: la banca non ha risposto in tempo (succede quando il suo servizio è lento o "
+                     "momentaneamente fuori uso). L'app riprova da sola più tardi, oppure usa «Sincronizza tutti».",
+                     name=name)
+        msg += " " + (i18n.t("Intanto restano i dati dell'ultima sincronizzazione ({d}).", d=when) if when
+                      else i18n.t("Intanto restano i dati dell'ultima sincronizzazione."))
+        return msg, True
     return f"{name}: {e}", False
+
+
+def is_timeout(e: Exception) -> bool:
+    """L'errore è un «la banca non ha risposto»: ha senso riprovare più tardi nello stesso giorno."""
+    return isinstance(e, (BankTimeout, requests.Timeout, requests.ConnectionError))
 
 
 def is_card(acc) -> bool:

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.4 (2026-12-11)
+
+**Fixes**
+- Bank sync: when a bank is slow to answer (e.g. "Read timed out"), the app now waits longer (90 seconds instead of
+  40), retries once straight away, and if the bank still doesn't answer, the daily automatic sync tries those
+  accounts once more at least 2 hours later. The message is now a plain-language warning instead of a technical
+  error, and says which data is still shown.
+
+## 1.5.3 (2026-12-08)
+
+**Fixes**
+- Bank sync (Enable Banking) no longer fails with "JWT can not be issued in the future" when the computer's clock
+  is a little off: the access token is now dated one minute in the past, and if the bank's service still finds the
+  clock wrong, the app reads the correct time from the server's answer and retries by itself. If it still can't, it
+  says clearly to sync the Windows clock.
+
 ## 1.5.2 (2026-11-19)
 
 **Fixes**

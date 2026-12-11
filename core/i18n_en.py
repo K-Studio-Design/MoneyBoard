@@ -2029,4 +2029,9 @@ EN = {
     'Altre {n} valute': 'Other {n} currencies',
     'Altri {n} titoli': 'Other {n} holdings',
     'Altri {n} tipi': 'Other {n} types',
+    # 1.5.3: orologio del PC e Enable Banking
+    "Enable Banking rifiuta l'accesso perché l'orologio di questo computer è avanti rispetto all'ora esatta. Sincronizza l'ora di Windows (Impostazioni → Ora e lingua → Data e ora → «Sincronizza ora») e riprova.": "Enable Banking is refusing access because this computer's clock is ahead of the correct time. Sync the Windows clock (Settings → Time & language → Date & time → “Sync now”) and try again.",
+    # 1.5.4: banca che non risponde
+    "{name}: la banca non ha risposto in tempo (succede quando il suo servizio è lento o momentaneamente fuori uso). L'app riprova da sola più tardi, oppure usa «Sincronizza tutti».": "{name}: the bank didn't answer in time (this happens when its service is slow or briefly down). The app will try again by itself later, or use “Sync all”.",
+    "Intanto restano i dati dell'ultima sincronizzazione ({d}).": 'Meanwhile the data from the last sync ({d}) stays.',
 }

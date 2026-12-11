@@ -4,8 +4,9 @@ Quando parte:
 - alla prima apertura dell'app di ogni giorno;
 - se l'app resta aperta, al cambio di giorno (l'app controlla ogni 15 minuti), quindi mai più di 24 ore di fila
   senza sincronizzare.
-Il tentativo del giorno viene segnato prima di iniziare: se la banca non risponde o ha raggiunto il suo limite
-giornaliero non si riprova a ripetizione (si riprova il giorno dopo, oppure con «Sincronizza tutti»).
+Il tentativo del giorno viene segnato prima di iniziare: se la banca ha raggiunto il suo limite giornaliero non si
+riprova a ripetizione (si riprova il giorno dopo, oppure con «Sincronizza tutti»). Se invece una banca non ha
+risposto in tempo (servizio lento), i conti rimasti indietro si riprovano una sola volta, almeno 2 ore dopo.
 Un conto già sincronizzato oggi (anche a mano) viene saltato, e uno con il consenso scaduto anche: così si
 consuma al massimo una lettura al giorno per conto, ben sotto il limite PSD2 (di solito 4 al giorno).
 """
@@ -21,6 +22,8 @@ from core.i18n import t
 ENABLED_KEY = "eb_auto_sync"            # "1" (predefinito) / "0"
 LAST_KEY = "eb_auto_sync_at"            # quando è partito l'ultimo giro automatico ("AAAA-MM-GG HH:MM:SS")
 RESULT_KEY = "eb_auto_sync_result"      # esito dell'ultimo giro (JSON)
+RETRY_KEY = "eb_auto_retry_at"          # quando è partito il secondo tentativo del giorno (dopo una banca lenta)
+RETRY_AFTER_HOURS = 2
 
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
@@ -50,9 +53,24 @@ def due(today: date | None = None) -> bool:
     today = today or date.today()
     if not enabled() or not eb.is_configured():
         return False
-    if _day(db.get_setting(LAST_KEY)) == today.isoformat():
+    if _day(db.get_setting(LAST_KEY)) == today.isoformat() and not _retry_due(today):
         return False
     return not eb.accounts_df().empty
+
+
+def _retry_due(today: date) -> bool:
+    """Il giro di oggi è già stato fatto, ma qualche banca non aveva risposto in tempo: si riprova una volta,
+    almeno RETRY_AFTER_HOURS ore dopo."""
+    if _day(db.get_setting(RETRY_KEY)) == today.isoformat():
+        return False
+    res = last_result()
+    if not res or not res.get("retry") or _day(res.get("at")) != today.isoformat():
+        return False
+    try:
+        last = datetime.fromisoformat(str(db.get_setting(LAST_KEY)))
+    except ValueError:
+        return False
+    return (datetime.now() - last).total_seconds() >= RETRY_AFTER_HOURS * 3600
 
 
 def _name(acc: dict) -> str:
@@ -69,8 +87,10 @@ def run(today: date | None = None) -> dict | None:
         today = today or date.today()
         if not due(today):
             return None
+        if _day(db.get_setting(LAST_KEY)) == today.isoformat():
+            db.set_setting(RETRY_KEY, db.now_str())   # secondo e ultimo tentativo di oggi
         db.set_setting(LAST_KEY, db.now_str())   # segnato subito: niente tentativi ripetuti nello stesso giorno
-        res = {"at": db.now_str(), "synced": [], "errors": [], "fresh": 0, "expired": []}
+        res = {"at": db.now_str(), "synced": [], "errors": [], "fresh": 0, "expired": [], "retry": []}
         for acc in eb.accounts_df().to_dict("records"):
             if _day(acc.get("last_sync")) == today.isoformat():
                 res["fresh"] += 1                 # già sincronizzato oggi (anche a mano)
@@ -85,6 +105,8 @@ def run(today: date | None = None) -> dict | None:
             except Exception as e:             # un conto che non risponde non blocca gli altri
                 msg, soft = eb.sync_error(acc, e)
                 res["errors"].append([msg, bool(soft)])
+                if eb.is_timeout(e):
+                    res["retry"].append(acc["uid"])
         db.set_setting(RESULT_KEY, json.dumps(res, ensure_ascii=False))
         return res
     finally:
