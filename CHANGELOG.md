@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.5 (2026-12-11)
+
+**New**
+- MoneyBoard now has its own icon, also used as the browser-tab and window icon.
+- Windows: MoneyBoard can open like a desktop app, in its own window without tabs or address bar. Double-click
+  `crea_collegamento.vbs` once: it puts a **MoneyBoard** shortcut with the icon on the Desktop and in the Start
+  menu. The shortcut starts the app in the background if it isn't running yet (no black window) and opens it in an
+  Edge or Chrome app window. If the app is already running but started before the app's files were updated, the
+  shortcut restarts it first, so it always opens the current version. `avvia_app.bat` keeps working as before.
+
+**Fixes**
+- Linked accounts: a warning from the daily automatic sync (e.g. a bank that didn't answer in time) no longer stays
+  on screen for the rest of the day once that account has been synced successfully afterwards, for example with
+  "Sync all". The status line counts only the accounts that are still not synced.
+- Linked accounts: a "Read timed out" error saved by an older version is now shown as the plain-language warning
+  (once, even when it concerns both the account and the card of the same bank), and it also triggers the automatic
+  second try at least 2 hours later.
+
 ## 1.5.4 (2026-12-11)
 
 **Fixes**

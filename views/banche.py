@@ -182,7 +182,7 @@ def _auto_sync_box() -> None:
     st.caption(":material/schedule: " + autosync.status_text())
     res = autosync.last_result()
     if on and res and str(res.get("at", ""))[:10] == date.today().isoformat():
-        for msg, soft in res.get("errors", []):
+        for msg, soft in autosync.open_errors(res):
             if soft:
                 st.warning(msg, icon=":material/schedule:")
             else:

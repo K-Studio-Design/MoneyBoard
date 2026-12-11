@@ -4,7 +4,7 @@
 Track spending, income, subscriptions, savings goals and investments in a clean dashboard. No cloud account,
 no servers: all your data stays in a local database on your own machine.
 
-*Made by **K Studio Design** in Italy · version 1.5.4 · free for personal and noncommercial use
+*Made by **K Studio Design** in Italy · version 1.5.5 · free for personal and noncommercial use
 ([PolyForm Noncommercial 1.0.0](LICENSE.md)) · [Leggi in italiano](README.it.md)*
 
 **▶ [Try the live demo](https://moneyboard-demo.streamlit.app)** — no install, no sign-up, made-up data.
@@ -91,6 +91,9 @@ You need **Python 3.10 or newer**.
 2. Start it:
    - **Windows**: install Python from [python.org](https://www.python.org/downloads/) and tick
      **"Add python.exe to PATH"** during setup. Then double-click **`avvia_app.bat`**.
+     Optional: double-click **`crea_collegamento.vbs`** once to get a **MoneyBoard** shortcut with its icon on the
+     Desktop and in the Start menu. It opens the app in its own window, without tabs or address bar, and starts it
+     in the background if needed.
    - **macOS / Linux**: open a terminal in the app folder and run `chmod +x avvia_app.sh` (first time only), then
      `./avvia_app.sh`.
 

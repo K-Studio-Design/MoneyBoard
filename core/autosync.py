@@ -64,13 +64,21 @@ def _retry_due(today: date) -> bool:
     if _day(db.get_setting(RETRY_KEY)) == today.isoformat():
         return False
     res = last_result()
-    if not res or not res.get("retry") or _day(res.get("at")) != today.isoformat():
+    if not res or _day(res.get("at")) != today.isoformat():
+        return False
+    if not res.get("retry") and not any(_timeout_msg(e[0]) for e in res.get("errors") or [] if e):
         return False
     try:
         last = datetime.fromisoformat(str(db.get_setting(LAST_KEY)))
     except ValueError:
         return False
     return (datetime.now() - last).total_seconds() >= RETRY_AFTER_HOURS * 3600
+
+
+def _timeout_msg(msg) -> bool:
+    """Messaggio tecnico di «la banca non ha risposto» (salvato dalle versioni fino alla 1.5.3)."""
+    m = str(msg).lower()
+    return any(k in m for k in ("timed out", "max retries exceeded", "connection aborted", "connecttimeout"))
 
 
 def _name(acc: dict) -> str:
@@ -123,6 +131,33 @@ def last_result() -> dict | None:
         return None
 
 
+def _open_errors(res: dict | None) -> list[tuple[str, bool]]:
+    """Avvisi dell'ultimo giro ancora validi. Quelli dei conti sincronizzati dopo (per esempio a mano con
+    «Sincronizza tutti», o con il secondo tentativo) non si mostrano più: il problema è già risolto."""
+    errs = (res or {}).get("errors") or []
+    if not errs:
+        return []
+    at = str(res.get("at") or "")
+    accs = eb.accounts_df().to_dict("records")
+    out = []
+    for e in errs:
+        msg, soft = str(e[0]), bool(e[1]) if len(e) > 1 else False
+        mine = [a for a in accs if _name(a) and msg.startswith(_name(a) + ":")]
+        if mine and all(str(a.get("last_sync") or "") > at for a in mine):
+            continue
+        if mine and not soft and _timeout_msg(msg):
+            oldest = min(mine, key=lambda a: str(a.get("last_sync") or ""))
+            msg, soft = eb.sync_error(oldest, eb.BankTimeout())   # messaggio tecnico vecchio → avviso chiaro
+        out.append((msg, soft))
+    return out
+
+
+def open_errors(res: dict | None) -> list[tuple[str, bool]]:
+    """Come _open_errors, ma lo stesso avviso per due conti con lo stesso nome (es. conto e carta) compare una
+    volta sola."""
+    return list(dict.fromkeys(_open_errors(res)))
+
+
 def new_count(res: dict) -> int:
     return sum(s["new"] for s in res.get("synced", []))
 
@@ -137,9 +172,10 @@ def summary(res: dict) -> str:
     if res.get("fresh"):
         parts.append(t("1 conto già aggiornato oggi") if res["fresh"] == 1
                      else t("{n} conti già aggiornati oggi", n=res["fresh"]))
-    if res.get("errors"):
-        parts.append(t("1 conto non sincronizzato") if len(res["errors"]) == 1
-                     else t("{n} conti non sincronizzati", n=len(res["errors"])))
+    n_err = len(_open_errors(res))   # uno per conto
+    if n_err:
+        parts.append(t("1 conto non sincronizzato") if n_err == 1
+                     else t("{n} conti non sincronizzati", n=n_err))
     if res.get("expired"):
         parts.append(t("consenso scaduto: {names}", names=", ".join(res["expired"])))
     return ", ".join(parts)

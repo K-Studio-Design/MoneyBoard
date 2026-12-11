@@ -4,6 +4,8 @@ REM ============================================================
 REM  Avvio MoneyBoard
 REM  Al primo avvio crea l'ambiente Python (fuori da OneDrive)
 REM  e installa i pacchetti; poi apre l'app nel browser.
+REM  Con "finestra" (lo usa MoneyBoard.vbs) non apre il browser:
+REM  l'app si apre nella sua finestra, con la sua icona.
 REM ============================================================
 cd /d "%~dp0"
 set "VENV=%LOCALAPPDATA%\AppSpese\venv"
@@ -44,7 +46,9 @@ REM della rete" (Impostazioni), nella cartella dei dati c'e' il file accesso_ret
 set "MBROOT=%USERPROFILE%\AppSpese_dati"
 if defined APP_SPESE_DATA set "MBROOT=%APP_SPESE_DATA%"
 set "MBADDR=localhost"
+set "MBHEAD=false"
+if /i "%1"=="finestra" set "MBHEAD=true"
 if exist "%MBROOT%\accesso_rete.on" set "MBADDR=0.0.0.0"
 
-"%VENV%\Scripts\python.exe" -m streamlit run app.py --server.headless false --server.address %MBADDR%
-pause
+"%VENV%\Scripts\python.exe" -m streamlit run app.py --server.headless %MBHEAD% --server.address %MBADDR%
+if /i not "%1"=="finestra" pause

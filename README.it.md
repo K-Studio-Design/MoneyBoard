@@ -5,7 +5,7 @@
 App per gestire spese, entrate, abbonamenti, obiettivi di risparmio e investimenti, con i dati salvati **solo sul
 tuo computer** (nessun server, nessun account online). Interfaccia in italiano e in inglese.
 
-Fatta da **K Studio Design** in Italia · versione 1.5.4 · licenza
+Fatta da **K Studio Design** in Italia · versione 1.5.5 · licenza
 [PolyForm Noncommercial 1.0.0](LICENSE.md): gratuita per uso personale e non commerciale (vedi sotto).
 
 **▶ [Prova la demo online](https://moneyboard-demo.streamlit.app)**: niente installazione, niente registrazione, dati inventati (in inglese).
@@ -19,6 +19,9 @@ Fatta da **K Studio Design** in Italia · versione 1.5.4 · licenza
    Al primo avvio crea l'ambiente e installa i pacchetti (qualche minuto), poi apre il browser.
    Dalle volte successive parte in pochi secondi.
    Per aggiornare i pacchetti: da terminale `avvia_app.bat aggiorna`.
+3. *(Facoltativo)* Fai doppio clic su **`crea_collegamento.vbs`**: crea il collegamento **MoneyBoard** con l'icona
+   sul Desktop e nel menu Start. Da lì l'app si apre in una finestra sua, senza schede né barra degli indirizzi,
+   e si avvia da sola in background se non è già accesa.
 
 ### macOS / Linux
 1. Serve **Python 3.10 o più recente** (`python3 --version`).

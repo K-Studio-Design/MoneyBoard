@@ -6,7 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
-st.set_page_config(page_title="MoneyBoard", page_icon=":material/account_balance_wallet:", layout="wide")
+st.set_page_config(page_title="MoneyBoard", page_icon=str(Path(__file__).parent / "assets" / "icon.png"), layout="wide")
 
 from core import autoimport, autosync, db, demo, demo_mode, i18n, securities, storage, version  # noqa: E402
 from core.i18n import t  # noqa: E402
