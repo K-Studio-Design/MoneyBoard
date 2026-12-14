@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.6 (2026-12-14)
+
+**Fixes**
+- Linked accounts: when Enable Banking reaches the bank but the bank itself doesn't answer in time
+  (HTTP 408 `ASPSP_TIMEOUT`, or 504), the app now shows the plain-language "the bank didn't answer in time" warning
+  instead of the technical error, and tries again automatically at least 2 hours later. If an account hasn't
+  synced for 3 days or more, the warning also suggests linking it again.
+- Linking a bank with the longest consent the bank allows (e.g. 180 days) no longer fails with
+  "ASPSP does not support consent validity more than … seconds" when the computer's clock is a little ahead: the
+  app keeps a one-hour margin and uses the correct time.
+
 ## 1.5.5 (2026-12-11)
 
 **New**

@@ -2034,4 +2034,5 @@ EN = {
     # 1.5.4: banca che non risponde
     "{name}: la banca non ha risposto in tempo (succede quando il suo servizio è lento o momentaneamente fuori uso). L'app riprova da sola più tardi, oppure usa «Sincronizza tutti».": "{name}: the bank didn't answer in time (this happens when its service is slow or briefly down). The app will try again by itself later, or use “Sync all”.",
     "Intanto restano i dati dell'ultima sincronizzazione ({d}).": 'Meanwhile the data from the last sync ({d}) stays.',
+    "Se va avanti così da giorni, prova a ricollegare il conto con «Collega un nuovo conto» (stessa banca): resta lo stesso conto nell'app, con tutti i movimenti.": "If this has been going on for days, try linking the account again with “Link a new account” (same bank): it stays the same account in the app, with all its transactions.",
 }

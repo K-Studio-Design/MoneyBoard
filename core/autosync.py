@@ -76,9 +76,10 @@ def _retry_due(today: date) -> bool:
 
 
 def _timeout_msg(msg) -> bool:
-    """Messaggio tecnico di «la banca non ha risposto» (salvato dalle versioni fino alla 1.5.3)."""
+    """Messaggio tecnico di «la banca non ha risposto» salvato da una versione precedente."""
     m = str(msg).lower()
-    return any(k in m for k in ("timed out", "max retries exceeded", "connection aborted", "connecttimeout"))
+    return any(k in m for k in ("timed out", "max retries exceeded", "connection aborted", "connecttimeout",
+                                "aspsp_timeout", "http 408", "http 504"))
 
 
 def _name(acc: dict) -> str:

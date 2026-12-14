@@ -116,6 +116,9 @@ def _req(method: str, path: str, **kw) -> dict:
             detail = r.text[:400]
         if r.status_code == 429 or "RATE_LIMIT" in str(detail).upper():
             raise RateLimited(f"HTTP {r.status_code}: {detail}")
+        if r.status_code in (408, 504) or "ASPSP_TIMEOUT" in str(detail).upper():
+            # Enable Banking ha risposto, ma è la banca che non ha risposto a lui in tempo
+            raise BankTimeout(f"HTTP {r.status_code}: {detail}")
         raise EBError(f"HTTP {r.status_code}: {detail}")
     return r.json() if r.text else {}
 
@@ -129,8 +132,10 @@ def start_auth(aspsp_name: str, country: str, days: int = 90, max_seconds: int |
     """Ritorna l'URL della banca su cui autenticarsi."""
     seconds = days * 86400
     if max_seconds:
-        seconds = min(seconds, int(max_seconds))
-    valid_until = (datetime.now(timezone.utc) + timedelta(seconds=seconds - 60)).isoformat()
+        # un'ora di margine: se l'orologio del PC è avanti, la banca vedrebbe una durata oltre il suo massimo
+        seconds = min(seconds, int(max_seconds) - 3600)
+    now = datetime.fromtimestamp(time.time() + _clock_skew, timezone.utc)
+    valid_until = (now + timedelta(seconds=seconds - 60)).isoformat()
     body = {
         "access": {"valid_until": valid_until},
         "aspsp": {"name": aspsp_name, "country": country},
@@ -515,6 +520,13 @@ def sync_error(acc, e: Exception) -> tuple[str, bool]:
                      name=name)
         msg += " " + (i18n.t("Intanto restano i dati dell'ultima sincronizzazione ({d}).", d=when) if when
                       else i18n.t("Intanto restano i dati dell'ultima sincronizzazione."))
+        try:
+            stale = d and (date.today() - date.fromisoformat(d)).days >= 3
+        except ValueError:
+            stale = False
+        if stale:
+            msg += " " + i18n.t("Se va avanti così da giorni, prova a ricollegare il conto con «Collega un nuovo "
+                                "conto» (stessa banca): resta lo stesso conto nell'app, con tutti i movimenti.")
         return msg, True
     return f"{name}: {e}", False
 
